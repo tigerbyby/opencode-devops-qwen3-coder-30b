@@ -167,7 +167,7 @@
           "execution": 60000
         },
         "environment": {
-          "SEARXNG_URL": "http://127.0.0.1:8888"
+          "SEARXNG_URL": "http://127.0.0.1:{{SEARXNG_PORT}}"
         },
         "disabled": false
       }

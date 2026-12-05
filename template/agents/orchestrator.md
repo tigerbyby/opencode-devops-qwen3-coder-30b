@@ -187,3 +187,8 @@ permissions:
   2. Сохрани карточку в `{{USER_HOME}}/.config/opencode/rag-lessons/` (индексацию RAG не вызывай, пока сервер эмбеддингов не запущен с `--embeddings`).
   3. Запрещено записывать неподтверждённые гипотезы или менять системные промпты агентов.
 
+- **FluxCD `GitRepository` + `gitlab-deploy-key`:** если в `spec.secretRef.name` указан SSH-секрет `gitlab-deploy-key`, то `spec.url` ОБЯЗАН быть в формате SSH (`ssh://git@{{GITLAB_HOST}}:{{GITLAB_SSH_PORT}}/{{GITLAB_GROUP}}/<project>.git`), НИКОГДА не `https://` (иначе Flux упадёт с `HTTP Basic: Access denied`).
+
+- **Разделение проверок GitLab vs K8s/FluxCD:**
+  - `@tester` проверяет код, тесты, CI-пайплайны и GitLab API (deploy keys находятся по `/api/v4/projects/{{GITLAB_GROUP}}%2F<project>/deploy_keys`).
+  - Проверку ресурсов Kubernetes и FluxCD (`GitRepository`, `Kustomization`, поды, сертификаты) ВСЕГДА делегируй в **`@kubernetes`**, а не в `@tester`.

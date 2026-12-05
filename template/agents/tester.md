@@ -82,3 +82,5 @@ permissions:
   - Если пайплайн находится в статусе `created`, `waiting_for_resource`, `preparing`, `pending` или `running` — подожди в одном `shell`-скрипте циклом (`sleep 15`, максимум 12 итераций = 3 минуты), пока статус не станет финальным (`success`, `failed`, `canceled`).
   - Для статуса `failed` обязательно получи `/jobs` пайплайна и `/trace` упавшей джобы: извлеки строку с базовым Docker-образом раннера (`grep -iE "Using docker image|Pulling docker image"`) и дословные строки ошибки, вернув их в секции `=== EXACT ERRORS ===` с указанием образа CI.
 
+- **GitLab Deploy Keys API:** эндпоинт ключей деплоя проекта в GitLab — `/api/v4/projects/{{GITLAB_GROUP}}%2F<project>/deploy_keys` (НЕ `/keys`, который отдаёт 404!).
+- **Kubernetes (`kubectl`):** НИКОГДА не вызывай голый `kubectl` без флагов кластера — всегда указывай `--kubeconfig {{KUBECONFIG_PATH}} --context {{K8S_CONTEXT}}` (а задачи по FluxCD и кластеру лучше оставлять для `@kubernetes`).
