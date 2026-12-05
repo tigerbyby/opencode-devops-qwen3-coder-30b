@@ -17,7 +17,7 @@ while IFS= read -r l || [[ -n "$l" ]]; do
     V="$C"
   fi
   echo "$K=$V" >> "$DIR/.env.tmp"
-  export "$KEY=$V" 2>/dev/null || export "$K=$V"
+  export "$K=$V"
 done < "$DIR/.env.example"
 
 mv "$DIR/.env.tmp" "$DIR/.env"
