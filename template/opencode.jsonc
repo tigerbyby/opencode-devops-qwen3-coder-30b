@@ -9,8 +9,8 @@
     },
     "buffer": "25%"
   }, 
-  // Указываем модель по умолчанию. 
-  // Формат: идентификатор_провайдера/имя_модели в Ollama
+  // Specifies the default model. 
+  // Format: provider_id/model_name in Ollama
   "model": "ollama/{{MODEL_PRIMARY}}",
   
   "providers": {
@@ -82,12 +82,12 @@
     }
   },
 
-  // Разрешаем вложенные вызовы субагентов (например, оркестратор -> субагент -> comfyui)
+  // Allow nested subagent calls (e.g., orchestrator -> subagent -> comfyui)
   "experimental": {
     "subagent_depth": 2
   },
 
-  // Рекомендуемые базовые настройки для локального агента
+  // Recommended base settings for local agent
   "permissions": [
     {
       "action": "external_directory",

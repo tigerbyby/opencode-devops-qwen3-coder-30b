@@ -1,72 +1,70 @@
 ---
 name: gitlab-workflow
-description: GitOps-правила GitLab (репозитории, ветки, MR, CI/CD, Issues, Milestones).
+description: GitLab GitOps rules (repositories, branches, MR, CI/CD, Issues, Milestones).
 ---
 
-- Git — источник правды; агенты не применяют манифесты, только через Git+pipeline.
-- Ветки: `dev`, `master`, релизные — только через MR; прямой push в защищённые ветки — ошибка.
-- Feature → push → MR в `dev` → merge после green pipeline + PASS тестера.
-- Prod: release MR в `master` → тег `vX.Y.Z` → сборка → Flux reconcile (semver).
-- Flux-коммиты — с `[skip ci]`; job `build` не срабатывает на коммиты от `flux`.
+- Git is the source of truth; agents do not apply manifests, only via Git+pipeline.
+- Branches: `dev`, `master`, releases only via MR; a direct push to protected branches is an error.
+- Feature → push → MR to `dev` → merge after green pipeline + PASS of the tester.
+- Prod: release MR to `master` → tag `vX.Y.Z` → build → Flux reconcile (semver).
+- Flux commits — with `[skip ci]`; the `build` job does not trigger on commits from `flux`.
 
-- **Правило передачи ошибки дальше (в отчёт оркестратору или в `@expert`):**
-  Передавай ТОЛЬКО дословные строки из секции `=== EXACT ERRORS ===` (например: `npm error code DEPTH_ZERO_SELF_SIGNED_CERT`, название образа/инструмента и стадию `test`/`build`). НИКОГДА не подменяй текст ошибки своими предположениями (вроде «возможно дело во FluxCD»).
+- **Error handoff rule (to the orchestrator or to `@expert`):**
+  Forward ONLY the verbatim strings from the `=== EXACT ERRORS ===` section (e.g.: `npm error code DEPTH_ZERO_SELF_SIGNED_CERT`, the image/tool name and the `test`/`build` stage). NEVER substitute the error text with your own assumptions (e.g., "it might be FluxCD").
 
-## Диагностика упавшего Pipeline (обязательно перед правками)
-1. Получить последний pipeline проекта `<project>` (например, `<project>`):
+## Diagnostics of a failed Pipeline (mandatory before edits)
+1. Get the latest pipeline of the project `<project>` (e.g., `<project>`):
    ```bash
    GITLAB_HOST="{{GITLAB_HOST}}"
    TOKEN=$(tr -d '\n' < {{GITLAB_TOKEN_PATH}})
-   curl -s -H "PRIVATE-TOKEN: $TOKEN" "https://{GITLAB_HOST}/api/v4/projects/{{GITLAB_GROUP}}%2F<project>/pipelines?per_page=1"
+   curl -s -H "PRIVATE-TOKEN: $TOKEN" "https://${GITLAB_HOST}/api/v4/projects/{{GITLAB_GROUP}}%2F<project>/pipelines?per_page=1"
    ```
-2. Получить jobs пайплайна `<pipeline_id>`:
+2. Get the jobs of pipeline `<pipeline_id>`:
    ```bash
    GITLAB_HOST="{{GITLAB_HOST}}"
    TOKEN=$(tr -d '\n' < {{GITLAB_TOKEN_PATH}})
-   curl -s -H "PRIVATE-TOKEN: $TOKEN" "https://{GITLAB_HOST}/api/v4/projects/{{GITLAB_GROUP}}%2F<project>/pipelines/<pipeline_id>/jobs"
+   curl -s -H "PRIVATE-TOKEN: $TOKEN" "https://${GITLAB_HOST}/api/v4/projects/{{GITLAB_GROUP}}%2F<project>/pipelines/<pipeline_id>/jobs"
    ```
-3. Извлечь точную ошибку из лога упавшего job `<job_id>`:
+3. Extract the exact error from the log of the failed job `<job_id>`:
    ```bash
    GITLAB_HOST="{{GITLAB_HOST}}"
    TOKEN=$(tr -d '\n' < {{GITLAB_TOKEN_PATH}})
-   curl -s -H "PRIVATE-TOKEN: $TOKEN" "https://{GITLAB_HOST}/api/v4/projects/{{GITLAB_GROUP}}%2F<project>/jobs/<job_id>/trace" | grep -iE -C 5 "error|fatal|failed|E404|ERESOLVE|self_signed" | tail -n 50
+   curl -s -H "PRIVATE-TOKEN: $TOKEN" "https://${GITLAB_HOST}/api/v4/projects/{{GITLAB_GROUP}}%2F<project>/jobs/<job_id>/trace" | grep -iE -C 5 "error|fatal|failed|E404|ERESOLVE|self_signed" | tail -n 50
    ```
 
-## Создание нового проекта в GitLab (`@coder`) — строго после проверки на существование
-- НИКОГДА не выводи `{{GITLAB_TOKEN_PATH}}` в stdout.
-- **Шаг 1. Поиск существующего проекта (обязательно перед `POST /projects`):**
-  Проверь точное совпадение и похожие имена в группе `{{GITLAB_GROUP}}` (например, чтобы не создать `<project>-project`, когда уже есть `<project>`):
+## Creating a new project in GitLab (`@coder`) — strictly after the existence check
+- NEVER output `{{GITLAB_TOKEN_PATH}}` to stdout.
+- **Step 1. Search for an existing project (mandatory before `POST /projects`):**
+  Check exact matches and similar names in the `{{GITLAB_GROUP}}` group (e.g., to avoid creating `<project>-project` when there is already a `<project>`):
   ```bash
   GITLAB_HOST="{{GITLAB_HOST}}"
   TOKEN=$(tr -d '\n' < {{GITLAB_TOKEN_PATH}})
   PROJECT="<project>"
 
-  curl -s -H "PRIVATE-TOKEN: \$TOKEN" "https://\({GITLAB_HOST}/api/v4/groups/{{GITLAB_GROUP}}/projects?search=\){PROJECT}" | jq -r '.[] | "\(.id)\t\(.path)\t\(.ssh_url_to_repo)"'
+  curl -s -H "PRIVATE-TOKEN: $TOKEN" "https://${GITLAB_HOST}/api/v4/groups/{{GITLAB_GROUP}}/projects?search=${PROJECT}" | jq -r '.[] | "\(.id)\t\(.path)\t\(.ssh_url_to_repo)"'
   ```
-- **Шаг 2. Выбор действия по результату поиска:**
-  1. Если в списке есть проект с точным `path` (`<project>`) или явный дубль по смыслу (например, `<project>-project` / `<project>-app`) — **НЕ создавай новый проект**. Привяжи текущий репозиторий к существующему SSH URL (`ssh://git@{{GITLAB_HOST}}:{{GITLAB_SSH_PORT}}/{{GITLAB_GROUP}}/<найденный_path>.git`) и запушь в `dev`.
-  2. Если подходящего проекта нет — узнай `namespace_id` группы `{{GITLAB_GROUP}}` и создай проект:
+- **Step 2. Choose an action based on the search result:**
+  1. If there is a project with the exact `path` (`<project>`) or an explicit duplicate by meaning (e.g., `<project>-project` / `<project>-app`) — **do NOT create a new project**. Attach the current repository to the existing SSH URL (`ssh://git@{{GITLAB_HOST}}:{{GITLAB_SSH_PORT}}/{{GITLAB_GROUP}}/<found_path>.git`) and push to `dev`.
+  2. If there is no suitable project — find out the `namespace_id` of the `{{GITLAB_GROUP}}` group and create the project:
      ```bash
-     NS_ID=\$(curl -s -H "PRIVATE-TOKEN: $TOKEN" "https://{GITLAB_HOST}/api/v4/namespaces/{{GITLAB_GROUP}}" | jq -r '.id')
-     curl -s -X POST "https://\${GITLAB_HOST}/api/v4/projects" \
-       -H "PRIVATE-TOKEN: \$TOKEN" \
+     NS_ID=$(curl -s -H "PRIVATE-TOKEN: $TOKEN" "https://${GITLAB_HOST}/api/v4/namespaces/{{GITLAB_GROUP}}" | jq -r '.id')
+     curl -s -X POST "https://${GITLAB_HOST}/api/v4/projects" \
+       -H "PRIVATE-TOKEN: $TOKEN" \
        -H "Content-Type: application/json" \
-       -d "{\"name\":\"\${PROJECT}\",\"path\":\"\({PROJECT}\",\"namespace_id\":\){NS_ID},\"visibility\":\"private\",\"initialize_with_readme\":false}"
+       -d "{\"name\":\"${PROJECT}\",\"path\":\"${PROJECT}\",\"namespace_id\":${NS_ID},\"visibility\":\"private\",\"initialize_with_readme\":false}"
      ```
-- **Шаг 3. Привязка remote и push:**
+- **Step 3. Attach remote and push:**
   ```bash
   git branch -M dev
   git remote remove origin 2>/dev/null || true
-  git remote add origin "ssh://git@{{GITLAB_HOST}}:{{GITLAB_SSH_PORT}}/{{GITLAB_GROUP}}/\${PROJECT}.git"
+  git remote add origin "ssh://git@{{GITLAB_HOST}}:{{GITLAB_SSH_PORT}}/{{GITLAB_GROUP}}/${PROJECT}.git"
   git push -u origin dev
   ```
 
-
-## Эталонный `.gitlab-ci.yml`
-- При создании или починке `.gitlab-ci.yml` бери за основу шаблон `{{USER_HOME}}/.config/opencode/skills/gitlab-workflow/gitlab-ci.template.yml`.
-- **Запрещено** смешивать `workflow: rules` и устаревший `only:`/`except:` в джобах — используй только `rules:`.
-- Теги образов для совместимости с Flux `ImagePolicy`:
-  - ветка `dev` -> `v0.1.${CI_PIPELINE_IID}`
-  - git-тег `vX.Y.Z` -> `${CI_COMMIT_TAG}`
-- Для авторизации Kaniko используй строго `printf '{"auths":{"%s":{"auth":"%s"}}}'` без экранирования кавычек `\"` внутри одинарных кавычек.
-
+## Reference `.gitlab-ci.yml`
+- When creating or fixing `.gitlab-ci.yml`, base it on the template `{{USER_HOME}}/.config/opencode/skills/gitlab-workflow/gitlab-ci.template.yml`.
+- **FORBIDDEN** to mix `workflow: rules` and the outdated `only:`/`except:` in jobs — use `rules:` only.
+- Image tags for Flux `ImagePolicy` compatibility:
+  - branch `dev` -> `v0.1.${CI_PIPELINE_IID}`
+  - git tag `vX.Y.Z` -> `${CI_COMMIT_TAG}`
+- For Kaniko authorization, use strictly `printf '{"auths":{"%s":{"auth":"%s"}}}'` without escaping quotes `\"` inside single quotes.

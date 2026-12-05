@@ -1,11 +1,11 @@
 ---
 name: plan-management
-description: Правила создания и обновления PLAN.md с атомарными задачами.
+description: Rules for creating and updating PLAN.md with atomic tasks.
 ---
 
-# Стандарт PLAN.md
+# PLAN.md Standard
 
-1. Файл `PLAN.md` — в корне проекта.
-2. Каждая задача — атомарная (1 проход кодера + изолированная проверка).
-3. Формат: `- [ ] **1.1 Название:** описание + ожидаемый результат (файлы/функции).
-4. При отметке меняется только `- [ ]` → `- [x]`; текст задачи не меняется.
+1. The `PLAN.md` file is in the project root.
+2. Each task is atomic (1 coder pass + isolated check).
+3. Format: `- [ ] **1.1 Title:** description + expected result (files/functions).
+4. When marking, only `- [ ]` changes to `- [x]`; the task text does not change.

@@ -1,14 +1,14 @@
 #!/bin/bash
 
-# Скрипт для работы с GitLab API через CLI
-# Используется GitLab Workflow Manager агентом
+# Script for working with the GitLab API via CLI
+# Used by the GitLab Workflow Manager agent
 
 GITLAB_TOKEN_FILE="{{GITLAB_TOKEN_PATH}}"
 PROJECT_SLUG="${1:-$(basename -s .git "$(git remote get-url origin 2>/dev/null)")}"
 PROJECT_ID="{{GITLAB_GROUP}}%2F${PROJECT_SLUG}"
 
 
-# Функция для получения статуса pipeline ветки dev
+# Function to get the dev pipeline status
 get_dev_pipeline_status() {
     if [ ! -f "$GITLAB_TOKEN_FILE" ]; then
         echo "ERROR: GitLab token file not found at $GITLAB_TOKEN_FILE"
@@ -17,13 +17,13 @@ get_dev_pipeline_status() {
     
     local token=$(cat "$GITLAB_TOKEN_FILE")
     
-    # Получаем статус последнего pipeline для ветки dev
+    # Get the status of the last dev pipeline
     curl -s --header "PRIVATE-TOKEN: $token" \
         "https://{{GITLAB_HOST}}/api/v4/projects/$PROJECT_ID/pipelines?ref=dev&per_page=1" | \
         jq -r '.[0].status'
 }
 
-# Функция для создания GitLab Issue
+# Function to create a GitLab Issue
 create_gitlab_issue() {
     local title="$1"
     local description="$2"
@@ -42,7 +42,7 @@ create_gitlab_issue() {
         "https://{{GITLAB_HOST}}/api/v4/projects/$PROJECT_ID/issues"
 }
 
-# Функция для проверки существующего Issue  
+# Function to check an existing Issue  
 check_issue_exists() {
     local issue_title="$1"
     
@@ -58,7 +58,7 @@ check_issue_exists() {
         jq -r '.[0].iid'
 }
 
-# Функция для получения статуса MR
+# Function to get the MR status
 get_merge_request_status() {
     local source_branch="$1"
     
@@ -74,7 +74,7 @@ get_merge_request_status() {
         jq -r '.[0].state'
 }
 
-# Функция для создания MR
+# Function to create an MR
 create_merge_request() {
     local source_branch="$1"
     local target_branch="$2"
@@ -94,7 +94,7 @@ create_merge_request() {
         "https://{{GITLAB_HOST}}/api/v4/projects/$PROJECT_ID/merge_requests"
 }
 
-# Проверка доступности URL окружения
+# Check the availability of the environment URL
 check_environment_url() {
     local url="$1"
     
@@ -106,7 +106,7 @@ check_environment_url() {
     curl -s -o /dev/null -w '%{http_code}' "$url"
 }
 
-# Вывод статуса pipeline
+# Output the pipeline status
 echo "GitLab Workflow Manager - Status Check"
 echo "---------------------------------------"
 

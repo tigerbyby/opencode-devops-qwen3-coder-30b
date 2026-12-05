@@ -1,33 +1,33 @@
-# Инфраструктура SourceGames (Home Lab)
+# SourceGames Infrastructure (Home Lab)
 
-## 1. Домашний кластер K3s
+## 1. Home K3s Cluster
 - **Kubeconfig**: `{{KUBECONFIG_PATH}}` (context: `default`, API: `https://{{K8S_API_IP}}:6443`).
 - **Node / Ingress LB IP**: `{{K8S_API_IP}}`.
 - **Ingress Controller**: Traefik (entrypoints: `web` 80, `websecure` 443).
-- **TLS / Cert-Manager**: `letsencrypt-prod` (для prod `<project>.{{BASE_DOMAIN}}`) и `letsencrypt-staging` (для dev `dev-<project>.{{BASE_DOMAIN}}`).
-- **StorageClass**: `local-path` (`rancher.io/local-path`) — единственный доступный класс хранения для PVC.
-- **Окружения**:
+- **TLS / Cert-Manager**: `letsencrypt-prod` (for prod `<project>.{{BASE_DOMAIN}}`) and `letsencrypt-staging` (for dev `dev-<project>.{{BASE_DOMAIN}}`).
+- **StorageClass**: `local-path` (`rancher.io/local-path`) — the only available storage class for PVC.
+- **Environments**:
   - Dev: namespace `<project>-dev`, URL `https://dev-<project>.{{BASE_DOMAIN}}`.
-  - Prod: namespace `<project>-prod`, URL `https://<project>.{{BASE_DOMAIN}}` (деплой только по прямой команде пользователя через тег `vX.Y.Z`).
+  - Prod: namespace `<project>-prod`, URL `https://<project>.{{BASE_DOMAIN}}` (deployment only via a direct user command using the `vX.Y.Z` tag).
 
 ## 2. Docker Registry
-- **Host**: `{{REGISTRY_HOST}}` (внутри кластера: namespace `registry`, service `registry:5000`).
-- **Авторизация**: сервисный пользователь `ci-kaniko` (пароль хранится в `~/.local/registry-ci-kaniko.password`, в GitLab CI передаётся через групповые переменные `REGISTRY_CI_USER` и `REGISTRY_CI_PASSWORD`).
+- **Host**: `{{REGISTRY_HOST}}` (in the cluster: namespace `registry`, service `registry:5000`).
+- **Authorization**: service user `ci-kaniko` (password is stored in `~/.local/registry-ci-kaniko.password`, passed in GitLab CI via group variables `REGISTRY_CI_USER` and `REGISTRY_CI_PASSWORD`).
 
-## 3. Домашний GitLab (`{{GITLAB_HOST}}`)
+## 3. Home GitLab (`{{GITLAB_HOST}}`)
 - **Web / API URL**: `https://{{GITLAB_HOST}}`
 - **SSH Remote**: `ssh://git@{{GITLAB_HOST}}:{{GITLAB_SSH_PORT}}/{{GITLAB_GROUP}}/<project>.git`
-- **Основная группа**: `{{GITLAB_GROUP}}` (`{{GITLAB_HOST}}/groups/{{GITLAB_GROUP}}`).
-- **API-токен**: файл `{{GITLAB_TOKEN_PATH}}` (права `0600`, роль Owner в группе `{{GITLAB_GROUP}}`). Использовать только его; в stdout содержимое файла не выводить.
-- **GitLab Runner**: групповой runner `{{GITLAB_GROUP}}` (ID `3`, namespace `gitlab-runner`, executor `kubernetes`), принимает только задачи с тегом `k8s` (`run_untagged: false`).
+- **Main group**: `{{GITLAB_GROUP}}` (`{{GITLAB_HOST}}/groups/{{GITLAB_GROUP}}`).
+- **API token**: file `{{GITLAB_TOKEN_PATH}}` (permissions `0600`, Owner role in group `{{GITLAB_GROUP}}`). Use it only; do not output the file contents to stdout.
+- **GitLab Runner**: group runner `{{GITLAB_GROUP}}` (ID `3`, namespace `gitlab-runner`, executor `kubernetes`), accepts only jobs with the `k8s` tag (`run_untagged: false`).
 
 ## 4. Flux CD (GitOps)
-- **Namespace**: `flux-system` (установлены `source`, `kustomize`, `helm`, `notification`, `image-reflector`, `image-automation`).
+- **Namespace**: `flux-system` (installed: `source`, `kustomize`, `helm`, `notification`, `image-reflector`, `image-automation`).
 - **CLI**: `~/.local/bin/flux`.
-- **Секреты в `flux-system`**: `gitlab-deploy-key` (доступ к репозиториям `{{GITLAB_GROUP}}`) и `regcred` (доступ к `{{REGISTRY_HOST}}` для `ImageRepository`).
+- **Secrets in `flux-system`**: `gitlab-deploy-key` (access to `{{GITLAB_GROUP}}` repositories) and `regcred` (access to `{{REGISTRY_HOST}}` for `ImageRepository`).
 
-## 5. GPU-сервер (Ollama + ComfyUI)
-- **Хост**: `{{GPU_HOST}}` (локальная сеть).
-- **Сервисы**: Ollama (`http://{{GPU_HOST}}:{{OLLAMA_PORT}}`) и ComfyUI (`http://{{GPU_HOST}}:{{COMFYUI_PORT}}`) разделяют общую видеопамять.
-- **RAG (ChromaDB)**: БД хранится в `<project>/.chroma`, коллекция `knowledge`, модель эмбеддингов `{{MODEL_PRIMARY}}` на сервере Ollama.
+## 5. GPU Server (Ollama + ComfyUI)
+- **Host**: `{{GPU_HOST}}` (local network).
+- **Services**: Ollama (`http://{{GPU_HOST}}:{{OLLAMA_PORT}}`) and ComfyUI (`http://{{GPU_HOST}}:{{COMFYUI_PORT}}`) share the same GPU memory.
+- **RAG (ChromaDB)**: DB is stored in `<project>/.chroma`, collection `knowledge`, embedding model `{{MODEL_PRIMARY}}` on the Ollama server.
 

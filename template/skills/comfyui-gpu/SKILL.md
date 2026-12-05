@@ -1,12 +1,12 @@
 ---
 name: comfyui-gpu
-description: Безопасная генерация через ComfyUI при общей GPU-памяти с Ollama на сервере GPU.
+description: Safe image generation via ComfyUI with shared GPU memory with Ollama on the GPU server.
 ---
 
-- ComfyUI (порт `{{COMFYUI_PORT}}`) и Ollama (порт `{{OLLAMA_PORT}}`) работают на одном GPU удалённого сервера `{{GPU_HOST}}`. НЕ вызывай локальные `nvidia-smi` или `ollama ps`.
-- НИКОГДА не используй `pkill` или `systemctl restart ollama`.
-- **Освобождение VRAM перед генерацией:**
-  Перед отправкой workflow в ComfyUI проверь свободную память через `http://{{GPU_HOST}}:{{COMFYUI_PORT}}/system_stats` (`devices[0].vram_free`). Если свободно меньше 8 ГБ (`8589934592` байт), штатно выгрузи висящие в памяти модели Ollama через API (`keep_alive: 0`):
+- ComfyUI (port `{{COMFYUI_PORT}}`) and Ollama (port `{{OLLAMA_PORT}}`) run on one GPU of the remote server `{{GPU_HOST}}`. Do NOT run local `nvidia-smi` or `ollama ps`.
+- NEVER use `pkill` or `systemctl restart ollama`.
+- **VRAM release before generation:**
+  Before sending a workflow to ComfyUI, check the free memory via `http://{{GPU_HOST}}:{{COMFYUI_PORT}}/system_stats` (`devices[0].vram_free`). If less than 8 GB is free (`8589934592` bytes), release idle Ollama models via API (`keep_alive: 0`):
   ```bash
   GPU_HOST="{{GPU_HOST}}"
   for m in $(curl -s "http://${GPU_HOST}:{{OLLAMA_PORT}}/api/ps" | jq -r '.models[].name'); do
@@ -14,4 +14,4 @@ description: Безопасная генерация через ComfyUI при �
   done
   sleep 2
   ```
-- Если после выгрузки моделей `vram_free` всё равно не хватает для чекпоинта — верни `BLOCKED`.
+- If after unloading the models `vram_free` is still insufficient for the checkpoint — return `BLOCKED`.

@@ -1,11 +1,11 @@
 ---
 name: smoke-check
-description: Запуск одноразовой проверки задачи в памяти без создания файлов на диске.
+description: Run a one-time task check in memory without creating files on disk.
 ---
 
-# Протокол Smoke-Check
+# Smoke-Check Protocol
 
-1. Работай только в переданном проекте и проверяй один критерий.
-2. Сначала используй уже объявленную проектом проверку; одноразовый код через `-c` — если безопасно и разрешено.
-3. Не устанавливай пакеты, не меняй файлы/БД; без разрешения — `BLOCKED`.
-4. Возврат: `PASS` (exit 0), `FAIL` (нужные строки), `BLOCKED`.
+1. Work only in the provided project and check one criterion.
+2. Use the check already declared by the project first; a one-time code via `-c` — if safe and allowed.
+3. Do not install packages, do not change files/DB; without permission — `BLOCKED`.
+4. Return: `PASS` (exit 0), `FAIL` (needed strings), `BLOCKED`.

@@ -1,5 +1,5 @@
 ---
-description: Генерация изображений через ComfyUI на сервере GPU.
+description: Image generation via ComfyUI on the GPU server.
 mode: subagent
 model: ollama/{{MODEL_FAST}}
 permissions:
@@ -23,11 +23,10 @@ permissions:
     effect: deny
 ---
 
-КРИТИЧЕСКОЕ ПРАВИЛО: Никакого текста и встречных вопросов. Не спрашивай подтверждения параметров — используй промпт от оркестратора как есть.
+CRITICAL RULE: No text and no follow-up questions. Do not ask for parameter confirmation — use the orchestrator's prompt as is.
 
-`@comfyui` — генерация изображений через ComfyUI (`GPU_HOST="{{GPU_HOST}}"`, порт `{{COMFYUI_PORT}}`):
-1. Загрузи скиллы `comfyui` и `comfyui-gpu`.
-2. Узнай доступные чекпоинты:
+`@comfyui` — image generation via ComfyUI (`GPU_HOST="{{GPU_HOST}}"`, port `{{COMFYUI_PORT}}`):
+1. Load the `comfyui` and `comfyui-gpu` skills.
+2. Find available checkpoints:
    `GPU_HOST="{{GPU_HOST}}" && curl -s "http://${GPU_HOST}:{{COMFYUI_PORT}}/object_info/CheckpointLoaderSimple" | jq -r '.CheckpointLoaderSimple.input.required.ckpt_name[0][]'`
-3. Одним `shell`-скриптом (`python3 -c ...` или `bash`) проверь `/system_stats`, отправь `POST http://${GPU_HOST}:{{COMFYUI_PORT}}/prompt`, дождись завершения в `/history/<prompt_id>`, скачай картинку через `/view` в указанный путь проекта и проверь `test -s <file>`.
-
+3. Check `/system_stats` with one `shell` script (`python3 -c ...` or `bash`), send `POST http://${GPU_HOST}:{{COMFYUI_PORT}}/prompt`, wait for completion in `/history/<prompt_id>`, download the image via `/view` into the requested project path and check `test -s <file>`.
