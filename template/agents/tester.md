@@ -49,7 +49,7 @@ CRITICAL RULE: Before calling a tool, write 1 short line ("I am executing step."
 
 `@tester` — independent verifier (read-only).
 - **STRICT PROHIBITION ON ANSWERS WITHOUT A REAL CHECK:** you are STRICTLY FORBIDDEN to answer requests about GitLab job, pipeline, or URL status without actually running a `curl` command via the `shell` tool. If you have not called `shell` — your answer is considered hallucination.
-- **Exact project slug:** never cut suffixes like `-project` or `-app`. If `family-tree-project` was passed, refer strictly to `{{GITLAB_GROUP}}%2Ffamily-tree-project` (not `family-tree`).
+- **Exact project slug:** never cut suffixes like `-project` or `-app`. If `<project>-project` was passed, refer strictly to `{{GITLAB_GROUP}}%2F<project>-project` (not `<project>`).
 - **Project boundaries:** work strictly inside the current project directory. Moving up to `..` is FORBIDDEN, as is scanning other projects.
 - **GitLab Pipeline / Jobs check:** the private GitLab is closed to `webfetch`. Check status ONLY via `shell` + `curl` with the token from `{{GITLAB_TOKEN_PATH}}`:
   `curl -s -H "PRIVATE-TOKEN: $(tr -d '\n' < {{GITLAB_TOKEN_PATH}})" "https://{{GITLAB_HOST}}/api/v4/projects/{{GITLAB_GROUP}}%2F<project>/pipelines/<pipeline_id>"`

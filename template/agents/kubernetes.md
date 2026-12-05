@@ -2,7 +2,7 @@
 description: GitOps agent for checking K3s, Kustomization and running Flux reconcile.
 mode: subagent
 model: ollama/{{MODEL_PRIMARY}}
-steps: 6
+steps: 10
 permissions:
   - action: edit
     resource: "*"
@@ -64,3 +64,7 @@ CRITICAL RULE: Before calling a tool, write 1 short line ("I am executing a clus
      - Immediately fix this exact cause (the `https://` URL vs SSH secret `gitlab-deploy-key` or an invalid token) and return the report to the orchestrator in the 1st response — **do NOT repeat** `flux reconcile` and reading the secret in a circle!
 
 - **FluxCD `GitRepository` + `gitlab-deploy-key`:** if `spec.secretRef.name` specifies the SSH secret `gitlab-deploy-key`, then `spec.url` MUST be in SSH format (`ssh://git@{{GITLAB_HOST}}:{{GITLAB_SSH_PORT}}/{{GITLAB_GROUP}}/<project>.git`), NEVER `https://` (otherwise Flux will fail with `HTTP Basic: Access denied`).
+
+- **MANDATORY FINAL TEXT RESPONSE (CRITICAL):**
+  - Combine diagnostic commands into a single `shell` call (`&&` / `;`) so you finish in 1-2 tool calls.
+  - You MUST ALWAYS output a clear text summary of the command outputs in your final turn. NEVER end your session on a tool call without a text response.
