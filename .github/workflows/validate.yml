@@ -1,0 +1,40 @@
+name: Validate OpenCode Templates
+
+on:
+  push:
+    branches: [ main, master, dev ]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check bash syntax
+        run: bash -n install.sh template/agents/gitlab-workflow.sh
+
+      - name: Check no private leaks in template
+        run: |
+          if grep -rnE "slava|192\.168\.1\.(52|10)|sourcegames" template/; then
+            echo "Private data found in template/"
+            exit 1
+          fi
+
+      - name: Dry-run installer and validate rendered configs
+        run: |
+          OPENCODE_CONFIG_DIR=/tmp/oc-test ./install.sh --non-interactive
+          rm -f .env
+          if grep -rn "{{" /tmp/oc-test/; then
+            echo "Unresolved placeholders found!"
+            exit 1
+          fi
+          python3 -c '
+          import json, re, pathlib
+          raw = pathlib.Path("/tmp/oc-test/opencode.jsonc").read_text(encoding="utf-8")
+          clean = re.sub(r"\"(?:\\.|[^\"\\])*\"|(//[^\n]*)", lambda m: m.group(0) if m.group(1) is None else "", raw)
+          clean = re.sub(r",\s*([}\]])", r"\1", clean)
+          json.loads(clean)
+          print("OK: opencode.jsonc valid")
+          '
+          python3 -m py_compile /tmp/oc-test/mcp/*.py

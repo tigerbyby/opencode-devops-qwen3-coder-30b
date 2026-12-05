@@ -1,0 +1,67 @@
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImageRepository
+metadata:
+  name: <project>
+  namespace: flux-system
+spec:
+  image: {{REGISTRY_HOST}}/<project>
+  interval: 1m
+  secretRef:
+    name: regcred
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImagePolicy
+metadata:
+  name: <project>-dev
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: <project>
+  filterTags:
+    pattern: '^v0\.1\.(?P<iid>\d+)$'
+    extract: '$iid'
+  policy:
+    numerical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImagePolicy
+metadata:
+  name: <project>-prod
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: <project>
+  filterTags:
+    pattern: '^v(?P<semver>\d+\.\d+\.\d+)$'
+    extract: '$semver'
+  policy:
+    semver:
+      range: '>=0.1.0'
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta1
+kind: ImageUpdateAutomation
+metadata:
+  name: <project>-dev
+  namespace: flux-system
+spec:
+  interval: 1m
+  sourceRef:
+    kind: GitRepository
+    name: <project>-dev
+  git:
+    checkout:
+      ref:
+        branch: dev
+    commit:
+      author:
+        email: fluxcdbot@{{BASE_DOMAIN}}
+        name: fluxcdbot
+      messageTemplate: |
+        chore(flux): update image tag to {{range .Changed.Changes}}{{.NewValue}}{{end}} [skip ci]
+    push:
+      branch: dev
+  update:
+    path: ./k8s/overlays/dev
+    strategy: Setters
+

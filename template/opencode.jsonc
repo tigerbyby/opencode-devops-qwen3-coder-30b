@@ -1,0 +1,179 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "orchestrator",
+
+  "compaction": {
+    "auto": true,
+    "keep": {
+      "tokens": 12000
+    },
+    "buffer": "25%"
+  }, 
+  // Указываем модель по умолчанию. 
+  // Формат: идентификатор_провайдера/имя_модели в Ollama
+  "model": "ollama/{{MODEL_PRIMARY}}",
+  
+  "providers": {
+    "ollama": {
+      "name": "Ollama (Home Server)",
+      "package": "@ai-sdk/openai-compatible",
+      "settings": {
+        "baseURL": "http://{{GPU_HOST}}:{{OLLAMA_PORT}}/v1"
+      },
+      "models": {
+        "gemma4:26b": {
+          "name": "Gemma 4 26B (ctx 64k)",
+          "limit": {
+            "context": 65536,
+            "output": 16384
+          }
+        },
+        "gpt-oss:20b-32k": {
+          "name": "GPT-OSS 20B (32K context, native tool calls)",
+          "limit": {
+            "context": 32768,
+            "output": 8192
+          }
+        },
+        "{{MODEL_REVIEWER}}": {
+          "name": "Qwen3.8 27B (64K context, native tool calls)",
+          "capabilities": {
+            "tools": true,
+            "temperature": true
+          },
+          "limit": {
+            "context": 65536,
+            "output": 8192
+          }
+        },
+        "{{MODEL_PRIMARY}}": {
+          "name": "Qwen3-Coder 30B Q4_K_M (32K context)",
+          "capabilities": {
+            "tools": true,
+            "temperature": true
+          },
+          "limit": {
+            "context": 32768,
+            "output": 8192
+          }
+        },
+                "{{MODEL_FAST}}": {
+          "name": "Qwen3-Coder 30B Q4_K_M (16K fast subagent context)",
+          "capabilities": {
+            "tools": true,
+            "temperature": true
+          },
+          "limit": {
+            "context": 16384,
+            "output": 4096
+          }
+        },
+        "qwen2.5-coder:14b-opencode": {
+          "name": "Qwen2.5-Coder 14B (tool-calling template, 16K context)",
+          "capabilities": {
+            "tools": true
+          },
+          "limit": {
+            "context": 16384,
+            "output": 8192
+          }
+        }
+      }
+    }
+  },
+
+  // Разрешаем вложенные вызовы субагентов (например, оркестратор -> субагент -> comfyui)
+  "experimental": {
+    "subagent_depth": 2
+  },
+
+  // Рекомендуемые базовые настройки для локального агента
+  "permissions": [
+    {
+      "action": "external_directory",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "playwright_*",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "rag_*",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "searxng_*",
+      "resource": "*",
+      "effect": "deny"
+    }
+  ],
+  "instructions": [
+    "{{USER_HOME}}/.config/opencode/knowledge.md"
+  ],
+  "mcp": {
+    "servers": {
+      "rag": {
+        "type": "local",
+        "command": [
+          "{{RAG_PYTHON_BIN}}",
+          "{{USER_HOME}}/.config/opencode/mcp/rag_server.py"
+        ],
+        "codemode": false,
+        "environment": {},
+        "disabled": false
+      },
+      "playwright": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "@playwright/mcp@0.0.86",
+          "--headless",
+          "--isolated",
+          "--output-dir=/tmp/opencode/playwright"
+        ],
+        "timeout": {
+          "startup": 60000,
+          "catalog": 30000,
+          "execution": 120000
+        },
+        "environment": {},
+        "disabled": false
+      },
+      "searxng": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "mcp-searxng"
+        ],
+        "codemode": false,
+        "timeout": {
+          "startup": 60000,
+          "catalog": 30000,
+          "execution": 60000
+        },
+        "environment": {
+          "SEARXNG_URL": "http://127.0.0.1:8888"
+        },
+        "disabled": false
+      }
+    }
+  },
+  "plugins": [
+    "opencode-dcp"
+  ]
+}

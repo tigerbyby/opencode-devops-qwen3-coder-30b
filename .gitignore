@@ -1,0 +1,6 @@
+.env
+*.token
+*.password
+*kube*config*
+.chroma/
+__pycache__/
