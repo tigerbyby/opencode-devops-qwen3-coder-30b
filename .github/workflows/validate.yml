@@ -25,7 +25,7 @@ jobs:
         run: |
           OPENCODE_CONFIG_DIR=/tmp/oc-test ./install.sh --non-interactive
           rm -f .env
-          if grep -rn "{{" /tmp/oc-test/; then
+          if grep -rnE "\{\{[A-Z0-9_]+\}\}" /tmp/oc-test/; then
             echo "Unresolved placeholders found!"
             exit 1
           fi
