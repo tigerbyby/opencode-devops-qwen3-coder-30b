@@ -1,6 +1,6 @@
 # OpenCode DevOps Harness for Qwen3-Coder 30B
 
-[![License: MIT](https://shields.io)](LICENSE) [![Ollama](https://shields.io)](https://ollama.com) [![OpenCode](https://shields.io)](https://opencode.ai) [![GitOps](https://shields.io)](https://fluxcd.io)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Ollama](https://img.shields.io/badge/Ollama-Qwen3--Coder%2030B-blue)](https://ollama.com) [![OpenCode](https://img.shields.io/badge/OpenCode-Multi--Agent-green)](https://opencode.ai) [![GitOps](https://img.shields.io/badge/GitOps-K3s%20%2B%20FluxCD-orange)](https://fluxcd.io)
 
 
 Мультиагентная конфигурация для [OpenCode](https://opencode.ai) на базе локальных моделей **Qwen3-Coder 30B** (Ollama) для полного цикла разработки: код -> GitLab CI (Kaniko) -> Kubernetes (K3s + FluxCD) + GPU-генерация (ComfyUI / Blender).
