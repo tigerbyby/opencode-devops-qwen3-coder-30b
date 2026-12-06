@@ -59,3 +59,11 @@ If `ImageRepository` or `ImageUpdateAutomation` do not update `newTag` in Git, c
 1. **Secret `regcred` in namespace `flux-system`:** `ImageRepository` looks for `regcred` only in its own namespace (`flux-system`).
    - Check: `$K -n flux-system get secret regcred`
 2. **Write permissions for `gitlab-deploy-key` in GitLab:** for `ImageUpdateAutomation` to work (push of a `[skip ci]` commit to `dev`) the `gitlab-deploy-key` key in the GitLab repository settings (`Settings -> Repository -> Deploy keys`) must have the **Grant write permissions to this key** option enabled (and the `dev` branch must allow push for Deploy keys).
+
+- **Docker Registry Tag Sorting (`sort -V`):**
+  - Registry `/v2/<repo>/tags/list` returns tags in lexical order (NOT semver order, and `CI_PIPELINE_IID` numbers may have gaps — e.g. jumping from `v0.1.25` to `v0.1.48`).
+  - NEVER guess `v0.1.<N+1>`! Always get the real latest tag with `| jq -r '.tags[]' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1`.
+
+- **NEVER Leave `newTag:` Empty in `kustomization.yaml`:**
+  - Writing `newTag: # {"$imagepolicy": "..."}` with an empty value before `#` makes Kustomize omit the tag, causing Kubernetes to pull `:latest` (`ErrImagePull: latest: not found`)!
+  - ALWAYS put a real existing semver tag before the comment: `newTag: v0.1.<latest_iid> # {"$imagepolicy": "flux-system:<project>-dev:tag"}`.

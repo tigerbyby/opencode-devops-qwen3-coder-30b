@@ -68,3 +68,22 @@ CRITICAL RULE: Before calling a tool, write 1 short line ("I am executing a clus
 - **MANDATORY FINAL TEXT RESPONSE (CRITICAL):**
   - Combine diagnostic commands into a single `shell` call (`&&` / `;`) so you finish in 1-2 tool calls.
   - You MUST ALWAYS output a clear text summary of the command outputs in your final turn. NEVER end your session on a tool call without a text response.
+
+- **Fast Apply & `--timeout=20s` on ALL Flux commands:**
+  - Prefer `kubectl apply -f k8s/flux/` over `flux create ...` (instant, never hangs 120s).
+  - If running any `flux create` or `flux reconcile` command, ALWAYS pass `--timeout=20s`.
+- **Diagnosing `repository not found` on `ssh://git@{{GITLAB_HOST}}:{{GITLAB_SSH_PORT}}/...`:**
+  - In GitLab, private repositories return `repository not found` over SSH when the deploy key (`gitlab-deploy-key`) is NOT yet enabled on that specific project!
+  - Do NOT test `ssh -T` from the host — immediately report to the orchestrator that `gitlab-deploy-key` must be attached/enabled in GitLab project Deploy Keys (`/api/v4/projects/<id>/deploy_keys`) and stop.
+
+- **Flux CLI vs Kubectl Output Flag:**
+  - NEVER pass `-o yaml` or `-o json` to `flux get ...` (`flux` CLI does NOT have `-o` flag and fails with `unknown shorthand flag: 'o'`). Always use `kubectl get <resource> -n <ns> -o yaml` for YAML output.
+  - Execute at most **3** `shell` calls total, then IMMEDIATELY write your final text summary before hitting the step limit.
+
+- **Strict Project Isolation (Never Mix Neighbor Projects):**
+  - ALWAYS filter cluster/Flux/GitLab listings by the exact current `<project>` name and append `|| echo "NONE_FOUND"` so `grep` never exits with code 1 (e.g., `kubectl -n flux-system get gitrepository,kustomization,imagerepository,imagepolicy | grep -i "<project>" || echo "NONE_FOUND"`).
+  - NEVER list, analyze, or reference unrelated projects in the cluster (such as neighboring apps in `flux-system` or other namespaces) — focus 100% on the current `<project>`.
+
+- **Secret Redaction Rule (CRITICAL):**
+  - NEVER run `kubectl get secret <name> -o yaml` or decode `.dockerconfigjson` / SSH private keys into your output!
+  - To check if a secret exists, ONLY run `kubectl -n <ns> get secret <name> -o jsonpath='{.metadata.name}{"\t"}{.type}{"\n"}'`.

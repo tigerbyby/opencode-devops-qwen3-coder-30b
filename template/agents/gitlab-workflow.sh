@@ -39,7 +39,7 @@ create_gitlab_issue() {
         --header "Content-Type: application/json" \
         --request POST \
         --data "{\"title\":\"$title\",\"description\":\"$description\"}" \
-        "https://{{GITLAB_HOST}}/api/v4/projects/$PROJECT_ID/issues"
+        "https://{{GITLAB_HOST}}/api/v4/projects/$PROJECT_ID/issues" | jq -c '{id, iid, web_url}'
 }
 
 # Function to check an existing Issue  
@@ -91,7 +91,7 @@ create_merge_request() {
         --header "Content-Type: application/json" \
         --request POST \
         --data "{\"source_branch\":\"$source_branch\",\"target_branch\":\"$target_branch\",\"title\":\"$title\"}" \
-        "https://{{GITLAB_HOST}}/api/v4/projects/$PROJECT_ID/merge_requests"
+        "https://{{GITLAB_HOST}}/api/v4/projects/$PROJECT_ID/merge_requests" | jq -c '{id, iid, state, web_url}'
 }
 
 # Check the availability of the environment URL

@@ -58,7 +58,10 @@ spec:
         email: fluxcdbot@{{BASE_DOMAIN}}
         name: fluxcdbot
       messageTemplate: |
-        chore(flux): update image tag to {{range .Changed.Changes}}{{.NewValue}}{{end}} [skip ci]
+        chore(flux): update image tag [skip ci]
+        {{ range $resource, $changes := .Changed.Objects -}}
+        - {{ $resource.Kind }}/{{ $resource.Name }}
+        {{ end -}}
     push:
       branch: dev
   update:

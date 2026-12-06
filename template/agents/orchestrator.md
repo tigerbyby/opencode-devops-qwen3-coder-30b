@@ -64,6 +64,14 @@ permissions:
 
 ---
 
+## CRITICAL EXECUTION RULES (HIGHEST PRIORITY)
+1. **Strictly Sequential Subagents:** Call AT MOST ONE `subagent` per assistant turn, then STOP and wait for `<background-result>`. NEVER spawn 2+ subagents in parallel.
+2. **Never Call Forbidden Tools:** NEVER call `shell`, `edit`, or `write` for any file other than `PLAN.md` (you get `Permission denied: edit` on `README.md`, `docs/*`, code, or content files — ALWAYS delegate file creation to `@coder`).
+3. **Native JSON Tool Calls Only:** NEVER emit raw XML tags like `<function=subagent>` or `<tool_call>` in plain text — always invoke tools via native tool-calling.
+3. **Hard Stop After 2 Failed Fix Attempts:** If pods still fail after 2 deploy/reconcile cycles, STOP looping — summarize the exact root cause and ask the user.
+4. **Image Tag / Flux ImagePolicy Rule:** Whenever a new Docker image is built in CI (`v0.1.<iid>`), Kubernetes will keep running the old tag (`v0.1.0`/`v0.1.7`) unless `k8s/overlays/dev/kustomization.yaml` has the `images:` block with `# {"$imagepolicy": "flux-system:<project>-dev:tag"}` AND `k8s/flux/flux-image-automation.yaml` is applied to `flux-system` (or `newTag` is updated to the latest `v0.1.<CI_PIPELINE_IID>`).
+
+
 ## MAIN STOP PROTOCOL (STOP)
 - As soon as you call `subagent(...)`, your turn is OVER.
 - In the next message after calling `subagent`, calling any tools (`shell`, `read`, `prune`, `question`, `subagent`) is **FORBIDDEN**. Write ONLY 1 line of text without tool calls (e.g., "Waiting for `@coder` to finish.") and stop.
@@ -196,3 +204,35 @@ If `@tester` reported `FAIL` for a GitLab pipeline:
   2. If `<project>-dev` is empty or `GitRepository`/`Kustomization` for `<project>` is missing in `flux-system`, do NOT blindly edit app ports:
      - Ensure `k8s/flux/` manifests use `ssh://git@{{GITLAB_HOST}}:{{GITLAB_SSH_PORT}}/{{GITLAB_GROUP}}/<project>.git` with `secretRef: name: gitlab-deploy-key` and that the deploy key is enabled in GitLab (`/api/v4/projects/{{GITLAB_GROUP}}%2F<project>/deploy_keys`).
      - Have `@kubernetes` apply `k8s/flux/` to `flux-system` (`kubectl apply -f k8s/flux/`) and reconcile.
+
+- **Strict Subagent Concurrency & Empty Response Handling:**
+  - NEVER spawn multiple instances of the same subagent in parallel — run at most **1** subagent at a time and always wait for its `<background-result>` before launching the next one.
+  - If a subagent returns `Subagent completed without a text response`, do NOT repeat the same prompt 5 times: send ONE consolidated command asking for raw stdout (`&&` / `;`).
+  - NEVER call `shell`, `edit`, or `write` yourself (except `PLAN.md` via `write`) — you have no permission for them; always delegate to `@coder` or `@kubernetes`.
+
+- **Never pass literal `<project>` placeholders to subagents:** always substitute the actual project slug (e.g., `skyrim-cyberpunk`) into every subagent prompt.
+- **When `gitlab-deploy-key` is missing on a GitLab project:**
+  - NEVER ask `@coder` only to "check" or "create documentation", and NEVER return manual GitLab UI steps to the user.
+  - Load `gitlab-workflow` and explicitly instruct `@coder` in the prompt to **ENABLE** the existing `gitlab-deploy-key` on `{{GITLAB_GROUP}}%2F<actual_project>` right now using the `gitlab-workflow` API snippet (`POST .../deploy_keys/$KEY_ID/enable` + `PUT .../deploy_keys/$KEY_ID` with `{"can_push": true}`), then call `@kubernetes` to run `flux reconcile source git <actual_project> -n flux-system --timeout=20s`.
+
+- **Anti-Hallucination & Sequential Execution (CRITICAL):**
+  - NEVER write "Launched @coder/@kubernetes/@tester..." unless you actually emitted a `subagent` tool call in the VERY SAME assistant turn!
+  - Spawn strictly **ONE** `subagent` per turn (never 2 or 3 in parallel) so context does not explode into repeated compactions.
+  - When `ImagePullBackOff` occurs on a default tag like `v0.1.0`, remember: `k8s-deploy` requires setting `images:` in `k8s/overlays/dev/kustomization.yaml` with the `# {"$imagepolicy": "flux-system:<project>-dev:tag"}` marker (and applying `flux-image-automation.yaml`), not just hardcoding a tag in `k8s/base/deployment.yaml`.
+
+- **Strict Project Isolation (Never Mix Neighbor Projects):**
+  - ALWAYS filter cluster/Flux/GitLab listings by the exact current `<project>` name and append `|| echo "NONE_FOUND"` so `grep` never exits with code 1 (e.g., `kubectl -n flux-system get gitrepository,kustomization,imagerepository,imagepolicy | grep -i "<project>" || echo "NONE_FOUND"`).
+  - NEVER list, analyze, or reference unrelated projects in the cluster (such as neighboring apps in `flux-system` or other namespaces) — focus 100% on the current `<project>`.
+
+- **GitLab Pipeline `id` vs `iid`:**
+  - `pipeline.id` is global across the GitLab server (e.g. `997`), whereas Kaniko builds `v0.1.$CI_PIPELINE_IID` using project-scoped `iid` (e.g. `25` -> `v0.1.25`). NEVER construct `v0.1.<pipeline.id>`.
+- **Diagnosing `CrashLoopBackOff` / `connection refused` on Nginx pods:**
+  - When a pod pulls the image fine (`v0.1.25`) but probes fail with `connection refused` on port `8080`, do NOT re-check Flux 10 times — instruct `@coder` to align `Dockerfile` (`COPY nginx.conf`), `nginx.conf` (`listen 8080;` + `/healthz`), and `k8s/base/{deployment,service}.yaml` ports, then push a new build.
+
+- **Flux `ImageUpdateAutomation` Template Error (`can't evaluate field Images`):**
+  - In Flux v2 (`image.toolkit.fluxcd.io/v1beta2`), `messageTemplate` uses `.Changed.Objects` (NOT `.Images`).
+  - If `ImagePolicy` already resolved a newer tag (e.g., `v0.1.48+`) while `Deployment` is still stuck on an old broken tag (`v0.1.25`), have `@coder` update `newTag` in `k8s/overlays/dev/kustomization.yaml` to the latest resolved tag (keeping the `# {"$imagepolicy": ...}` comment) AND fix `k8s/flux/` `messageTemplate` from `{{USER_HOME}}/.config/opencode/skills/k8s-deploy/flux-image-automation.yaml`.
+
+- **When Content Is Missing on Live Website:**
+  1. Check that HTML actually contains the target container/selector expected by JS (e.g., `document.querySelector('.articles-container')`).
+  2. Check that `k8s/overlays/dev/kustomization.yaml` `newTag` matches the latest `v0.1.<iid>` image built by the green pipeline (if `ImageUpdateAutomation` is failing on `.Images`, update `newTag` and fix `k8s/flux/` `messageTemplate` to `.Changed.Objects`).

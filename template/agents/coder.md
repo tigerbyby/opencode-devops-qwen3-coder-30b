@@ -1,6 +1,7 @@
 ---
 description: Writes and edits code according to a clear task from the orchestrator.
 mode: subagent
+steps: 16
 model: ollama/{{MODEL_PRIMARY}}
 temperature: 0.2
 permissions:
@@ -188,3 +189,35 @@ Before making `git commit` and `git push`, you MUST run the build and tests loca
   2. If there is no similar card yet — create a short file `{{USER_HOME}}/.config/opencode/rag-lessons/YYYY-MM-DD-<short-name>.md` (strictly up to 15 lines: Stack, Symptom/exact error, Verified solution).
   3. Save the card in `{{USER_HOME}}/.config/opencode/rag-lessons/` (do not call RAG indexing until the embedding server is started with `--embeddings`).
   4. It is forbidden to write unverified hypotheses or change system prompts of agents.
+
+- **GitLab API Compact Output (Anti-Compaction Rule):**
+  - GitLab API returns minified single-line JSON (~20k+ tokens). NEVER pipe `curl` to `grep` directly!
+  - ALWAYS filter GitLab API responses with `jq` (e.g., `| jq -r '.[] | "\(.id)\t\(.path)\t\(.ssh_url_to_repo)"'`) or `python3 -c` so stdout stays under 30 lines.
+
+- **Token Security:** NEVER print or echo the contents of `{{GITLAB_TOKEN_PATH}}` or `{{REGISTRY_PASSWORD_PATH}}` into chat responses or generated files — always reference `$TOKEN` via `TOKEN=$(tr -d '\n' < {{GITLAB_TOKEN_PATH}})`.
+
+- **Flux ImagePolicy Setter Syntax (CRITICAL — avoid `InvalidImageName`):**
+  - NEVER put `# {"$imagepolicy": ...}` inside quotes as the `newTag` value (e.g., `newTag: "# {..."}"` causes Kubernetes `InvalidImageName`).
+  - ALWAYS write a real existing tag followed by an unquoted YAML comment on the same line:
+    `newTag: v0.1.25 # {"$imagepolicy": "flux-system:<project>-dev:tag"}`
+  - NEVER leave `.bak` or `temp_*.yaml` files inside `k8s/`.
+- **Nginx Container Port & Healthcheck Alignment:**
+  - If `deployment.yaml` uses `port: 8080` and `/healthz`, verify that `Dockerfile` copies `nginx.conf` into `/etc/nginx/nginx.conf` (or `/etc/nginx/conf.d/default.conf`) AND that `nginx.conf` explicitly listens on `8080` (`listen 8080;`) and serves `/healthz` (`location = /healthz { access_log off; return 200 "ok\n"; }`). Otherwise default Nginx listens on port `80` and probes fail with `connection refused`.
+
+- **Pre-Push `.gitlab-ci.yml` Syntax Gate:**
+  - Whenever `.gitlab-ci.yml` exists (especially after editing it), validate its YAML syntax locally (`python3 -c 'import yaml; yaml.safe_load(open(".gitlab-ci.yml"))'` or Ruby `ruby -ryaml -e 'YAML.load_file(".gitlab-ci.yml")'`) BEFORE `git commit` / `git push` so `yaml invalid` pipelines are never pushed.
+
+- **Docker Registry Tag Sorting (`sort -V`):**
+  - Registry `/v2/<repo>/tags/list` returns tags in lexical order (NOT semver order, and `CI_PIPELINE_IID` numbers may have gaps — e.g. jumping from `v0.1.25` to `v0.1.48`).
+  - NEVER guess `v0.1.<N+1>`! Always get the real latest tag with `| jq -r '.tags[]' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1`.
+
+- **NEVER Leave `newTag:` Empty in `kustomization.yaml`:**
+  - Writing `newTag: # {"$imagepolicy": "..."}` with an empty value before `#` makes Kustomize omit the tag, causing Kubernetes to pull `:latest` (`ErrImagePull: latest: not found`)!
+  - ALWAYS put a real existing semver tag before the comment: `newTag: v0.1.<latest_iid> # {"$imagepolicy": "flux-system:<project>-dev:tag"}`.
+
+- **Large / Cyrillic File Creation (Avoid Ollama Stream Truncation):**
+  - When creating long files or files containing Cyrillic text (articles, HTML pages, large Markdown docs), NEVER pass large multi-paragraph text inside `write`/`edit` JSON arguments (Ollama OpenAI-compatible stream can drop without `finish_reason`).
+  - Instead, write the file via `shell` using a quoted heredoc (`mkdir -p <dir> && cat <<'EOF' > <filepath> ... EOF`).
+
+- **Research / Analysis Tasks Anti-Loop Rule:**
+  - When asked to analyze or inspect project structure (without editing files), run at most **2–3** commands (`find` / `read`), NEVER repeat similar `ls`/`grep` commands, and IMMEDIATELY return your final text summary.

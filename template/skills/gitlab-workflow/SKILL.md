@@ -17,13 +17,13 @@ description: GitLab GitOps rules (repositories, branches, MR, CI/CD, Issues, Mil
    ```bash
    GITLAB_HOST="{{GITLAB_HOST}}"
    TOKEN=$(tr -d '\n' < {{GITLAB_TOKEN_PATH}})
-   curl -s -H "PRIVATE-TOKEN: $TOKEN" "https://${GITLAB_HOST}/api/v4/projects/{{GITLAB_GROUP}}%2F<project>/pipelines?per_page=1"
+   curl -s -H "PRIVATE-TOKEN: $TOKEN" "https://${GITLAB_HOST}/api/v4/projects/{{GITLAB_GROUP}}%2F<project>/pipelines?per_page=1" | jq -c '.[0] | {id, iid, sha, ref, status}'
    ```
 2. Get the jobs of pipeline `<pipeline_id>`:
    ```bash
    GITLAB_HOST="{{GITLAB_HOST}}"
    TOKEN=$(tr -d '\n' < {{GITLAB_TOKEN_PATH}})
-   curl -s -H "PRIVATE-TOKEN: $TOKEN" "https://${GITLAB_HOST}/api/v4/projects/{{GITLAB_GROUP}}%2F<project>/pipelines/<pipeline_id>/jobs"
+   curl -s -H "PRIVATE-TOKEN: $TOKEN" "https://${GITLAB_HOST}/api/v4/projects/{{GITLAB_GROUP}}%2F<project>/pipelines/<pipeline_id>/jobs" | jq -c '[.[] | {id, name, stage, status, failure_reason}]'
    ```
 3. Extract the exact error from the log of the failed job `<job_id>`:
    ```bash
@@ -51,7 +51,7 @@ description: GitLab GitOps rules (repositories, branches, MR, CI/CD, Issues, Mil
      curl -s -X POST "https://${GITLAB_HOST}/api/v4/projects" \
        -H "PRIVATE-TOKEN: $TOKEN" \
        -H "Content-Type: application/json" \
-       -d "{\"name\":\"${PROJECT}\",\"path\":\"${PROJECT}\",\"namespace_id\":${NS_ID},\"visibility\":\"private\",\"initialize_with_readme\":false}"
+       -d "{\"name\":\"${PROJECT}\",\"path\":\"${PROJECT}\",\"namespace_id\":${NS_ID},\"visibility\":\"private\",\"initialize_with_readme\":false}" | jq -c '{id, path, ssh_url_to_repo}'
      ```
 - **Step 3. Attach remote and push:**
   ```bash
@@ -68,3 +68,28 @@ description: GitLab GitOps rules (repositories, branches, MR, CI/CD, Issues, Mil
   - branch `dev` -> `v0.1.${CI_PIPELINE_IID}`
   - git tag `vX.Y.Z` -> `${CI_COMMIT_TAG}`
 - For Kaniko authorization, use strictly `printf '{"auths":{"%s":{"auth":"%s"}}}'` without escaping quotes `\"` inside single quotes.
+
+- **GitLab API Compact Output (Anti-Compaction Rule):**
+  - GitLab API returns minified single-line JSON (~20k+ tokens). NEVER pipe `curl` to `grep` directly!
+  - ALWAYS filter GitLab API responses with `jq` (e.g., `| jq -r '.[] | "\(.id)\t\(.path)\t\(.ssh_url_to_repo)"'`) or `python3 -c` so stdout stays under 30 lines.
+
+## Enabling `gitlab-deploy-key` on a GitLab Project (`@coder` — mandatory for FluxCD & Image Automation)
+- NEVER create manual setup markdown files (`DEPLOY_KEY_SETUP_INSTRUCTIONS.md`, `FINAL_TASK_SUMMARY.md`) — `@coder` MUST enable the deploy key directly via GitLab API using `{{GITLAB_TOKEN_PATH}}`!
+- In GitLab, `gitlab-deploy-key` is already registered on the server/other projects in `{{GITLAB_GROUP}}`. Find its `KEY_ID`, enable it on `{{GITLAB_GROUP}}%2F<project>`, and grant write permissions (`can_push: true`):
+  ```bash
+  GITLAB_HOST="{{GITLAB_HOST}}"
+  TOKEN=$(tr -d "\n" < {{GITLAB_TOKEN_PATH}})
+  PROJECT="<project>"
+  KEY_ID=$(for pid in $(curl -s -H "PRIVATE-TOKEN: $TOKEN" "https://${GITLAB_HOST}/api/v4/groups/{{GITLAB_GROUP}}/projects?per_page=20" | jq -r ".[] | .id"); do curl -s -H "PRIVATE-TOKEN: $TOKEN" "https://${GITLAB_HOST}/api/v4/projects/${pid}/deploy_keys" | jq -r ".[] | .id"; done | head -n 1)
+  curl -s -X POST "https://${GITLAB_HOST}/api/v4/projects/{{GITLAB_GROUP}}%2F${PROJECT}/deploy_keys/${KEY_ID}/enable" \
+    -H "PRIVATE-TOKEN: $TOKEN" | jq -c '{id, title, can_push}'
+  curl -s -X PUT "https://${GITLAB_HOST}/api/v4/projects/{{GITLAB_GROUP}}%2F${PROJECT}/deploy_keys/${KEY_ID}" \
+    -H "PRIVATE-TOKEN: $TOKEN" -H "Content-Type: application/json" \
+    -d '{"can_push": true}' | jq -c '{id, title, can_push}'
+  ```
+
+## Checking `.gitlab-ci.yml` Validity via GitLab CI Lint API
+If a pipeline has `status == "failed"` and `0 jobs` (`[]`), check YAML validity immediately:
+```bash
+curl -s -H "PRIVATE-TOKEN: $TOKEN" "https://{{GITLAB_HOST}}/api/v4/projects/{{GITLAB_GROUP}}%2F<project>/ci/lint" | jq -c '{valid, errors}'
+```
