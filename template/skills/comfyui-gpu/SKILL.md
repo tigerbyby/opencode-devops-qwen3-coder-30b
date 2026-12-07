@@ -35,7 +35,16 @@ description: Safe image generation via ComfyUI with shared GPU memory with Ollam
       "8": {"class_type": "VAEDecode", "inputs": {"samples": ["7", 0], "vae": ["3", 0]}},
       "9": {"class_type": "SaveImage", "inputs": {"images": ["8", 0], "filename_prefix": "gen"}}
   }
-  # Poll GET /history/{prompt_id} until prompt_id in history and "outputs" in history[prompt_id]:
-  # img = history[prompt_id]["outputs"]["9"]["images"][0]
-  # Download GET /view?filename={img["filename"]}&subfolder={img["subfolder"]}&type={img["type"]}
+  # Poll GET http://{{GPU_HOST}}:{{COMFYUI_PORT}}/history/{prompt_id} (NOTE: response is keyed by prompt_id!)
+  import time, urllib.request, json
+  deadline = time.time() + 90
+  while time.time() < deadline:
+      hist = json.loads(urllib.request.urlopen(f"http://{{GPU_HOST}}:{{COMFYUI_PORT}}/history/{prompt_id}").read())
+      if prompt_id in hist and "outputs" in hist[prompt_id]:
+          img = hist[prompt_id]["outputs"]["9"]["images"][0]
+          break
+      time.sleep(2)
+  else:
+      raise TimeoutError(f"ComfyUI timeout for {prompt_id}")
+  # Download GET http://{{GPU_HOST}}:{{COMFYUI_PORT}}/view?filename={img["filename"]}&subfolder={img["subfolder"]}&type={img["type"]}
   ```

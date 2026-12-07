@@ -221,3 +221,14 @@ Before making `git commit` and `git push`, you MUST run the build and tests loca
 
 - **Research / Analysis Tasks Anti-Loop Rule:**
   - When asked to analyze or inspect project structure (without editing files), run at most **2–3** commands (`find` / `read`), NEVER repeat similar `ls`/`grep` commands, and IMMEDIATELY return your final text summary.
+
+- **GitLab CI `.gitlab-ci.yml` Rules & Local Asset 404 Checks:**
+  - NEVER use deprecated `only:` / `except:` in `.gitlab-ci.yml` (always use `rules:`) and NEVER put `- ` list bullets inside a `|` multiline script block (it causes `yaml invalid`).
+  - When adding a 404 check for static websites (`public/`), run it in stage `test` (BEFORE `build`) using the base image from `Dockerfile` (or `python:3.12-alpine`), serve `public/` locally (e.g. `python3 -m http.server 8000 --directory public &`), parse all relative and local `src=`/`href=`/`illustration:` paths from HTML/JS, request `http://127.0.0<path>`, and fail (`exit 1`) if HTTP status != 200.
+
+- **GitLab CI `test` vs `build` Image & Path Rule:**
+  - NEVER change the `build` job's Kaniko image (`gcr.io/kaniko-project/executor:debug`) to `python:3.12-alpine`! Only set `image: python:3.12-alpine` (or `{{REGISTRY_HOST}}/library/python:3.12-alpine`) on the `test` job.
+  - When serving `--directory public` on `http://127.0.0.1:8000`, strip the `public/` prefix from URLs (`images/articles/article1.png`, NOT `public/images/articles/article1.png`).
+  - Always ensure `.opencode-subagent.lock` is listed in `.gitignore`.
+
+- **NEVER Weaken 404/CI Tests:** Never replace a failing HTTP 200 assertion with "skip if missing". If `GET /public/...` returns 404 against `--directory public`, strip the `public/` prefix from the request URL so the test genuinely verifies `/images/...` returns HTTP 200.
