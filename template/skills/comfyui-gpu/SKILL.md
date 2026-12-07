@@ -15,3 +15,27 @@ description: Safe image generation via ComfyUI with shared GPU memory with Ollam
   sleep 2
   ```
 - If after unloading the models `vram_free` is still insufficient for the checkpoint — return `BLOCKED`.
+
+- **Note on `--lowvram` VRAM reporting:** ComfyUI on `{{GPU_HOST}}` runs with `--lowvram`, so `vram_free` normally reports `~2.3–3.1 GB` (`2444492800`–`3128164352` bytes) even when Ollama `/api/ps` is empty. Do NOT loop checking `vram_free` once Ollama models are unloaded — proceed directly to generation!
+- **Canonical Working ComfyUI Text-to-Image API Workflow (CRITICAL — checkpoints on this server do NOT embed CLIP/VAE, NEVER use `CheckpointLoaderSimple`):**
+  - Use `UNETLoader` (`z_image_turbo_bf16.safetensors`) + `CLIPLoader` (`qwen_3_4b.safetensors`, `type: "lumina2"`) + `VAELoader` (`ae.safetensors`) + `EmptySD3LatentImage`:
+  ```python
+  # POST http://{{GPU_HOST}}:{{COMFYUI_PORT}}/prompt with json={"prompt": workflow}
+  workflow = {
+      "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "z_image_turbo_bf16.safetensors", "weight_dtype": "default"}},
+      "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_3_4b.safetensors", "type": "lumina2", "device": "default"}},
+      "3": {"class_type": "VAELoader", "inputs": {"vae_name": "ae.safetensors"}},
+      "4": {"class_type": "CLIPTextEncode", "inputs": {"text": pos_prompt, "clip": ["2", 0]}},
+      "5": {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["2", 0]}},
+      "6": {"class_type": "EmptySD3LatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 1}},
+      "7": {"class_type": "KSampler", "inputs": {
+          "model": ["1", 0], "positive": ["4", 0], "negative": ["5", 0], "latent_image": ["6", 0],
+          "seed": seed, "steps": 8, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0
+      }},
+      "8": {"class_type": "VAEDecode", "inputs": {"samples": ["7", 0], "vae": ["3", 0]}},
+      "9": {"class_type": "SaveImage", "inputs": {"images": ["8", 0], "filename_prefix": "gen"}}
+  }
+  # Poll GET /history/{prompt_id} until prompt_id in history and "outputs" in history[prompt_id]:
+  # img = history[prompt_id]["outputs"]["9"]["images"][0]
+  # Download GET /view?filename={img["filename"]}&subfolder={img["subfolder"]}&type={img["type"]}
+  ```

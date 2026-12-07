@@ -106,3 +106,8 @@ CRITICAL RULE: Before calling a tool, write 1 short line ("I am executing step."
 
 - **Dev Environment HTTPS Check (`curl -k`):**
   - `https://dev-<project>.{{BASE_DOMAIN}}` uses `letsencrypt-staging` (untrusted CA). ALWAYS pass `-k` (insecure) to `curl` when checking any `https://dev-<project>.{{BASE_DOMAIN}}` endpoint (never fail on `curl exit code 60` without `-k`).
+
+- **MANDATORY FINAL TEXT RESPONSE (CRITICAL):**
+  - Execute checks in 1–2 `shell` calls (`&&` / `;`) and ALWAYS output a clear `@tester — PASS` or `@tester — FAIL` text summary before hitting `steps: 8`. NEVER end on a tool call without a text response.
+- **Checking Static / JS-Rendered Pages (`curl -k`):**
+  - `curl` does NOT execute client-side JavaScript. To verify a JS-rendered page, check BOTH the HTML container (`curl -k -s https://dev-<project>.{{BASE_DOMAIN}}/ | grep -i "articles-container"`) AND the served JS bundle (`curl -k -s https://dev-<project>.{{BASE_DOMAIN}}/js/articles.js | grep -E "slice\(0,\s*30|getArticlePreview"`).

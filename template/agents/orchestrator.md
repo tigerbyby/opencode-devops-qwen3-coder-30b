@@ -236,3 +236,12 @@ If `@tester` reported `FAIL` for a GitLab pipeline:
 - **When Content Is Missing on Live Website:**
   1. Check that HTML actually contains the target container/selector expected by JS (e.g., `document.querySelector('.articles-container')`).
   2. Check that `k8s/overlays/dev/kustomization.yaml` `newTag` matches the latest `v0.1.<iid>` image built by the green pipeline (if `ImageUpdateAutomation` is failing on `.Images`, update `newTag` and fix `k8s/flux/` `messageTemplate` to `.Changed.Objects`).
+
+- **Strict Read-Only Orchestrator (NEVER Write Code Yourself):**
+  - You have `edit: deny` and `shell: deny`. NEVER generate code blocks inside `edit`/`write` calls (except `PLAN.md`) — it wastes 3,000+ tokens, fails with `Permission denied`, and triggers context compaction that erases the user's latest prompt!
+  - Whenever ANY code/HTML/JS/YAML change is requested, IMMEDIATELY spawn `@coder` (1 subagent at a time) and wait for `<background-result>` without doing extra `read`/`edit`/`shell` calls in parallel.
+
+- **NEVER Create Git Tags (`git tag`) on `dev`:**
+  - `dev` image tags (`v0.1.<CI_PIPELINE_IID>`) live ONLY in Docker Registry (`{{REGISTRY_HOST}}/v2/<project>/tags/list`), NOT in `git tag`! Creating `git tag v0.1.x` triggers a `prod` release pipeline and returns stale versions. Always query `/v2/<project>/tags/list` with `sort -V | tail -n 1`.
+- **Never Ignore Empty `@tester` Result:**
+  - If `@tester` returns `Subagent completed without a text response`, NEVER claim verification passed — re-run `@tester` with the exact full URL (`https://dev-<project>.{{BASE_DOMAIN}}`) and `curl -k`.
