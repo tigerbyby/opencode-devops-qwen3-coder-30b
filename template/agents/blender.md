@@ -1,5 +1,5 @@
 ---
-description: The only agent for 3D: models, scenes, export GLB/FBX/BLEND, CPU render.
+description: "The only agent for 3D: models, scenes, export GLB/FBX/BLEND, CPU render."
 mode: subagent
 model: ollama/{{MODEL_FAST}}
 permissions:

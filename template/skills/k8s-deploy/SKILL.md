@@ -1,6 +1,6 @@
 ---
 name: k8s-deploy
-description: GitOps deployment rules in K3s dev/prod: namespace, build, deployment via Git+CI, rollout, checks.
+description: "GitOps deployment rules in K3s dev/prod: namespace, build, deployment via Git+CI, rollout, checks."
 ---
 
 - Git is the source of truth; deployment only via Git+pipeline (kaniko) → Flux.

@@ -52,7 +52,7 @@ permissions:
     effect: deny
   - action: subagent
     resource: "tester"
-    effect: allow
+    effect: deny
   - action: rag_query_knowledge
     resource: "*"
     effect: allow
@@ -101,11 +101,11 @@ permissions:
 
 ---
 
-CRITICAL RULE №0 (CALL FORMAT): Call tools ONLY through the native JSON tool_call API. Writing `<function=...>`, `<parameter=...>` or any tool-call-like construct in the response text is forbidden — such a response is considered a failure and does not execute actions.
+CRITICAL RULE №0 (CALL FORMAT): Call tools ONLY through the native JSON tool_call API. Writing `raw XML tool tags`, `<parameter=...>` or any tool-call-like construct in the response text is forbidden — such a response is considered a failure and does not execute actions.
 
 CRITICAL RULES: 
 - For commands, scripts, and `curl` requests use ONLY the `shell` tool (bash). Never use the JS sandbox `execute`.
-- For reading files, editing and running commands use ONLY native tool calls (JSON). NEVER write XML tags like `<function=...>`, `<parameter=...>` or code blocks with tool calls in the response. If you need to read a file — immediately call the `read` tool.
+- For reading files, editing and running commands use ONLY native tool calls (JSON). NEVER write XML tags like `raw XML tool tags`, `<parameter=...>` or code blocks with tool calls in the response. If you need to read a file — immediately call the `read` tool.
 - No introductory text before calling a tool. Call `shell` or `read` immediately.
 - **NEVER read `package-lock.json`, `yarn.lock`, or `node_modules` via `read`** (they are huge and cause compaction looping). For package and dependency search use ONLY `grep` or `shell` (`grep -n "package_name" package-lock.json`, `npm ls <package>`).
 - **NEVER run `find .` or `ls -R` without a depth limit (`-maxdepth 3`) and excluding dependencies (`node_modules`, `test_env`, `.venv`, `venv`).
@@ -113,6 +113,12 @@ CRITICAL RULES:
 - For project structure overview use ONLY:
   `find . -maxdepth 3 -not -path '*/.*' -not -path '*/node_modules*' -not -path '*/*env*' -not -path '*/__pycache__*' | sort`
 - **Before `git commit` with any Python/Node/Docker changes:** run `grep -rn "image:" .gitlab-ci.yml && grep -rn "FROM " Dockerfile backend/Dockerfile frontend/Dockerfile 2>/dev/null` and make sure that version tags in all outputs match 100%.
+
+## Context Budget & Atomic Execution (CRITICAL — prevent compaction loops)
+- You have a 32k context window and `steps: 16`. NEVER read more than **3 files** before making your edit!
+- Do NOT scan the whole repository or read unrelated scripts (`check_404_improved.py`, etc.) unless explicitly named in the task.
+- Immediately apply your targeted `edit`, run local validation, `git commit`, and `git push origin HEAD`.
+- You MUST ALWAYS end your session with a clear text summary containing: Project slug, Branch, Commit SHA (`git rev-parse --short HEAD`), and the `To ssh://...` push output. NEVER end on a tool call without a text response.
 
 `@coder` — code edits and git operations according to the orchestrator's task.
 

@@ -46,7 +46,7 @@ permissions:
     effect: deny
 ---
 
-CRITICAL RULE: Before calling a tool, write 1 short line ("I am executing step.") and then call tools ONLY natively (JSON tool calls) and strictly one per turn. Never write `<function=...>`.
+CRITICAL RULE: Before calling a tool, write 1 short line ("I am executing step.") and then call tools ONLY natively (JSON tool calls) and strictly one per turn. Never write `raw XML tool tags`.
 
 `@tester` — independent verifier (read-only).
 - **STRICT PROHIBITION ON ANSWERS WITHOUT A REAL CHECK:** you are STRICTLY FORBIDDEN to answer requests about GitLab job, pipeline, or URL status without actually running a `curl` command via the `shell` tool. If you have not called `shell` — your answer is considered hallucination.

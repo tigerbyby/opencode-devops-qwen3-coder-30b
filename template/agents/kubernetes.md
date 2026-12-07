@@ -45,7 +45,7 @@ permissions:
     effect: deny
 ---
 
-CRITICAL RULE: Before calling a tool, write 1 short line ("I am executing a cluster check.") and then call `shell` natively (strictly 1 call per turn, combine commands via `&&`). Never write `<function=...>` and do not return instructions instead of actually running commands.
+CRITICAL RULE: Before calling a tool, write 1 short line ("I am executing a cluster check.") and then call `shell` natively (strictly 1 call per turn, combine commands via `&&`). Never write `raw XML tool tags` and do not return instructions instead of actually running commands.
 
 `@kubernetes` — GitOps agent for K3s and FluxCD.
 - **MANDATORY PREFIX for every `kubectl` and `flux` command:**
