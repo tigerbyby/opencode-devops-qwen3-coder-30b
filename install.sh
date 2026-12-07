@@ -53,4 +53,4 @@ for p in src.rglob("*"):
             shutil.copy2(p, target)
 PY
 
-echo "✅ Установлено в $DST"
+echo "✅ Installed to $DST"

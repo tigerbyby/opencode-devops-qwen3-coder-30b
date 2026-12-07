@@ -10,4 +10,4 @@ Get-ChildItem "$Dir\template" -Recurse|%{
   $t=Join-Path $Dst $_.FullName.Substring("$Dir\template".Length)
   if($_.PSIsContainer){New-Item $t -ItemType Directory -Force|Out-Null}
   else{$txt=Get-Content $_.FullName -Raw -Encoding UTF8;$V.Keys|%{$txt=$txt.Replace("{{$_}}",$V[$_])};[IO.File]::WriteAllText($t,$txt)}
-}; Write-Host "✅ Установлено в $Dst"
+}; Write-Host "✅ Installed to $Dst"
